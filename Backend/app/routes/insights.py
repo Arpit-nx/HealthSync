@@ -1,28 +1,30 @@
 from fastapi import APIRouter
 from app.services.simulator import generate_vitals_data
-from app.services.analyzer import analyze_trend, check_alert
+from app.services.predictor import predict_next
+from app.services.llm_services import generate_insight
 
 router = APIRouter()
 
-@router.get("/prediction")
-def get_prediction():
+@router.get("/ai-insight")
+def ai_insight():
     data = generate_vitals_data(10)
-    trend = analyze_trend(data)
     latest = data[-1]
-    alert = check_alert(latest)
 
-    insights = []
+    hr_values = [d["heart_rate"] for d in data]
+    spo2_values = [d["spo2"] for d in data]
 
-    if trend["heart_rate"] == "increasing":
-        insights.append("Heart rate is trending upward, possible stress detected.")
+    prediction = {
+        "heart_rate": predict_next(hr_values),
+        "spo2": predict_next(spo2_values)
+    }
 
-    if trend["spo2"] == "decreasing":
-        insights.append("Oxygen levels are declining, monitor respiratory health.")
-
-    if alert["status"] == "normal":
-        insights.append("Your health condition appears stable.")
+    try:
+        insight = generate_insight(latest, prediction)
+    except:
+        insight = "Vitals slightly abnormal. Monitor your condition."
 
     return {
-        "trend": trend,
-        "insights": insights
+        "current": latest,
+        "prediction": prediction,
+        "ai_insight": insight
     }
